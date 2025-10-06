@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>介護費用シミュレーター（詳細版・表紙なし）</title>
+    
+    <!-- External Libraries -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://html2canvas.hertzen.com/dist/html2canvas.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+    <div class="p-4 max-w-6xl mx-auto">
+        <h1 class="text-xl font-bold mb-4">介護費用シミュレーター（詳細版・表紙なし）</h1>
+
+        <!-- 基本条件 -->
+        <div class="grid grid-cols-2 md:grid-cols-6 gap-3 mb-4">
+            <label class="flex flex-col text-sm">要介護度
+                <select id="careLevel" class="border rounded px-2 py-1">
+                    <option value="C1">要介護1</option>
+                    <option value="C2">要介護2</option>
+                    <option value="C3" selected>要介護3</option>
+                    <option value="C4">要介護4</option>
+                    <option value="C5">要介護5</option>
+                </select>
+            </label>
+            <label class="flex flex-col text-sm">負担割合
+                <select id="copayRate" class="border rounded px-2 py-1">
+                    <option value="0.1" selected>1割</option>
+                    <option value="0.2">2割</option>
+                    <option value="0.3">3割</option>
+                </select>
+            </label>
+            <label class="flex flex-col text-sm">高額介護（世帯区分）
+                <select id="householdCap" class="border rounded px-2 py-1">
+                    <option value="general" selected>一般</option>
+                    <option value="nonTax">非課税</option>
+                    <option value="lowIncome">低所得</option>
+                    <option value="working">現役並み</option>
+                </select>
+            </label>
+            <label class="flex flex-col text-sm">地域区分
+                <select id="areaGrade" class="border rounded px-2 py-1">
+                    <option value="1">1級地</option>
+                    <option value="2">2級地</option>
+                    <option value="3">3級地</option>
+                    <option value="4">4級地</option>
+                    <option value="5">5級地</option>
+                    <option value="6">6級地</option>
+                    <option value="7" selected>7級地</option>
+                </select>
+            </label>
+            <label class="flex flex-col text-sm">補足給付（段階）
+                <select id="supplementStage" class="border rounded px-2 py-1">
+                    <option value="none" selected>なし</option>
+                    <option value="stage1">第1段階</option>
+                    <option value="stage2">第2段階</option>
+                    <option value="stage3a">第3段階①</option>
+                    <option value="stage3b">第3段階②</option>
+                </select>
+            </label>
+            <div class="flex items-end">
+                <button id="exportPdfBtn" class="border px-3 py-1 rounded hover:bg-gray-100">PDF出力</button>
+            </div>
+        </div>
+
+        <!-- サービス詳細 -->
+        <div class="grid md:grid-cols-2 gap-4 mb-4">
+            <fieldset class="border p-3 rounded">
+                <legend class="font-semibold text-sm">デイサービス（7–8h）</legend>
+                <div class="grid grid-cols-2 gap-2 text-sm">
+                    <label>回/月
+                        <input type="number" id="dayVisits" value="12" class="w-full border rounded px-2 py-1"/>
+                    </label>
+                    <label class="flex items-center gap-2">
+                        <input type="checkbox" id="dayWithBath" checked/>入浴加算
+                    </label>
+                    <label class="flex items-center gap-2">
+                        <input type="checkbox" id="dayWithRehab" checked/>個別機能訓練
+                    </label>
+                    <label class="flex items-center gap-2">
+                        <input type="checkbox" id="dayStaffing"/>サービス提供体制
+                    </label>
+                </div>
+            </fieldset>
+
+            <fieldset class="border p-3 rounded">
+                <legend class="font-semibold text-sm">訪問介護</legend>
+                <div class="grid grid-cols-2 gap-2 text-sm">
+                    <label>身体30分 回/月
+                        <input type="number" id="homeBody30" value="8" class="w-full border rounded px-2 py-1"/>
+                    </label>
+                    <label>生活援助45分 回/月
+                        <input type="number" id="homeLife45" value="4" class="w-full border rounded px-2 py-1"/>
+                    </label>
+                    <label>夜間回数（+25%）
+                        <input type="number" id="homeNightCount" value="2" class="w-full border rounded px-2 py-1"/>
+                    </label>
+                    <label>深夜回数（+50%）
+                        <input type="number" id="homeLateCount" value="0" class="w-full border rounded px-2 py-1"/>
+                    </label>
+                </div>
+            </fieldset>
+
+            <fieldset class="border p-3 rounded">
+                <legend class="font-semibold text-sm">訪問入浴</legend>
+                <div class="grid grid-cols-2 gap-2 text-sm">
+                    <label>回/月
+                        <input type="number" id="vBathVisits" value="2" class="w-full border rounded px-2 py-1"/>
+                    </label>
+                </div>
+            </fieldset>
+
+            <fieldset class="border p-3 rounded">
+                <legend class="font-semibold text-sm">ショートステイ</legend>
+                <div class="grid grid-cols-2 gap-2 text-sm">
+                    <label>泊/月
+                        <input type="number" id="shortNights" value="6" class="w-full border rounded px-2 py-1"/>
+                    </label>
+                    <label class="flex items-center gap-2">
+                        <input type="checkbox" id="shortMed" checked/>医療連携加算
+                    </label>
+                </div>
+            </fieldset>
+
+            <fieldset class="border p-3 rounded">
+                <legend class="font-semibold text-sm">訪問看護 / 訪問リハ</legend>
+                <div class="grid grid-cols-2 gap-2 text-sm">
+                    <label>訪問看護 回/月
+                        <input type="number" id="vnsVisits" value="0" class="w-full border rounded px-2 py-1"/>
+                    </label>
+                    <label>訪問リハ 回/月
+                        <input type="number" id="vrehabVisits" value="0" class="w-full border rounded px-2 py-1"/>
+                    </label>
+                </div>
+            </fieldset>
+
+            <fieldset class="border p-3 rounded">
+                <legend class="font-semibold text-sm">加算（合算率）</legend>
+                <div class="grid grid-cols-2 gap-2 text-sm">
+                    <label>処遇改善等 合算率（例 0.022）
+                        <input type="number" id="improveRate" step="0.001" value="0.022" class="w-full border rounded px-2 py-1"/>
+                    </label>
+                </div>
+            </fieldset>
+        </div>
+
+        <!-- === 出力（PDF対象） === -->
+        <div id="printArea">
+            <!-- 介護給付の内訳 -->
+            <div class="overflow-auto mb-4">
+                <table id="breakdownTable" class="table-auto w-full border text-sm">
+                    <thead>
+                        <tr>
+                            <th class="border px-2 py-1 text-left">サービス</th>
+                            <th class="border px-2 py-1 text-right">単位/月</th>
+                            <th class="border px-2 py-1 text-right">地域補正後(円)</th>
+                            <th class="border px-2 py-1 text-right">加算後(円)</th>
+                            <th class="border px-2 py-1 text-right">自己負担</th>
+                        </tr>
+                    </thead>
+                    <tbody id="breakdownTableBody">
+                        <!-- 動的に生成 -->
+                    </tbody>
+                </table>
+            </div>
+
+            <!-- 集計（高額介護まで） -->
+            <div class="grid md:grid-cols-2 gap-4 mb-6">
+                <table class="table-auto w-full border text-sm">
+                    <tbody>
+                        <tr><td class="border px-2 py-1">介保自己負担 合計</td><td id="totalCopay" class="border px-2 py-1 text-right">-</td></tr>
+                        <tr><td class="border px-2 py-1">限度額判定</td><td id="limitNote" class="border px-2 py-1 text-right">-</td></tr>
+                        <tr><td class="border px-2 py-1">高額介護 適用後</td><td id="afterHighCost" class="border px-2 py-1 text-right">-</td></tr>
+                    </tbody>
+                </table>
+
+                <div class="flex items-center justify-center">
+                    <canvas id="costsChart" width="520" height="260"></canvas>
+                </div>
+            </div>
+
+            <!-- 負担限度額認定（補足給付）の内訳テーブル -->
+            <div class="mb-4">
+                <h2 class="font-semibold text-sm mb-2">負担限度額認定（補足給付）内訳 — ショートステイ <span id="nightsSpan">0</span> 泊分</h2>
+                <table class="table-auto w-full border text-sm">
+                    <thead>
+                        <tr>
+                            <th class="border px-2 py-1">項目</th>
+                            <th class="border px-2 py-1 text-right">標準額</th>
+                            <th class="border px-2 py-1 text-right">認定後（<span id="stageSpan">—</span>）</th>
+                            <th class="border px-2 py-1 text-right">軽減額</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td class="border px-2 py-1">食費</td>
+                            <td id="stdMeal" class="border px-2 py-1 text-right">0 円</td>
+                            <td id="stageMeal" class="border px-2 py-1 text-right">0 円</td>
+                            <td id="mealSavings" class="border px-2 py-1 text-right">0 円</td>
+                        </tr>
+                        <tr>
+                            <td class="border px-2 py-1">居住費</td>
+                            <td id="stdRoom" class="border px-2 py-1 text-right">0 円</td>
+                            <td id="stageRoom" class="border px-2 py-1 text-right">0 円</td>
+                            <td id="roomSavings" class="border px-2 py-1 text-right">0 円</td>
+                        </tr>
+                        <tr class="font-semibold">
+                            <td class="border px-2 py-1">合計</td>
+                            <td id="stdTotal" class="border px-2 py-1 text-right">0 円</td>
+                            <td id="stageTotal" class="border px-2 py-1 text-right">0 円</td>
+                            <td id="totalSavings" class="border px-2 py-1 text-right">▲0 円</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <!-- 最終（補足給付反映後） -->
+            <div class="mb-8">
+                <table class="table-auto w-full border text-sm">
+                    <tbody>
+                        <tr><td class="border px-2 py-1">補足給付 軽減額</td><td id="supplementSavings" class="border px-2 py-1 text-right">▲0 円</td></tr>
+                        <tr class="font-semibold"><td class="border px-2 py-1">最終自己負担（高額介護後 − 軽減）</td><td id="finalCost" class="border px-2 py-1 text-right">0 円</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+        <!-- === PDF対象ここまで === -->
+
+        <p class="text-xs text-gray-500">
+            ※ 表の単位・加算・係数は例示です。自治体・制度改定により異なるため MASTER を実地に合わせて更新してください。
+        </p>
+    </div>
+
+    <script src="js/main.js"></script>
+</body>
+</html>
